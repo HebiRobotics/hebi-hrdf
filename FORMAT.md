@@ -37,7 +37,7 @@ The robot element is the root element of a robot model.
   - 1.6.0
   - 1.7.0
   - 1.8.0
-  - 1.9.0
+  - 1.10.0
 
 **Optional Attributes:**
 - `rot` (rotation matrix) specify the rotation of the base frame of the model; defaults to identity matrix.
@@ -128,63 +128,91 @@ The link element refers to a parameterized rigid body.  All links have one outpu
 Note that the "extension" and "twist" values correspond to those shown on http://docs.hebi.us/hardware.html.
 
 **Required attributes:**
-- `type` (string/enum) The style of link.  Currently supported values::
-  - X5 (compatible with X5 and X8)
-  - R8 (compatible with T5, T8, and R8 but not X-series)
-  - R25 (compatible with T25 and R25)
-  - R25-R8 (adapter link for R25 to R8 series hardware)
-  - H25 (compatible with H25)
 - `extension` (floating point formula, meters)
 - `twist` (floating point formula, radians)
 
-**Optional attributes:**  
-- `input` (string/enum) The type of the input interface. Defaults to `RightAngle` if supported (X5, R8, R25, R25-R8) and `Inline` otherwise (H25). Currently supported values:
-  - RightAngle (supported for X5, R8, R25, and R25-R8 link types)
-  - Inline (supported for X5, R8, R25, R25-R8, and H25 link types)
-- `output` (string/enum) The type of the output interface. Defaults to `RightAngle` if supported (X5, R8, R25, R25-R8) and `Inline` otherwise (H25). Currently supported values:
-  - RightAngle (supported for X5, R8, R25, and R25-R8 link types)
-  - Inline (supported for X5, R8, R25, and H25 link types)
-- `input_reversed` (string/enum) If `True`, treat the `input` interface like an `output` interface for purposes of the physical interface type (validating with interface types below), frame conventions, and the enum options above. Defaults to `False`.
-  - False
-  - True
-- `output_reversed` (string/enum) If `True`, treat the `output` interface like an `input` interface for purposes of the physical interface type (validating with interface types below), frame conventions, and the enum options above. Defaults to `False`.
-  - False
-  - True
+**Optional attributes:**
+- `input` (string/enum) The type of the input interface. See "notes" section below for default values and compatibility with different actuators. Currently supported values:
+  - RightAngle
+  - Inline 
+  - None (represents a link tube that ends with no mounting hardware on the input interface)
+- `output` (string/enum) The type of the output interface. If the link `type` is specified or an actuator is attached to the output, defaults to `RightAngle` if supported (X5, R8, R25, R25-R8 link types or X, R, or T series actuators) and `Inline` otherwise (H25 link types or H series actuators). If no `type` is specified and no actuator is attached, defaults to `None`. Currently supported values:
+  - RightAngle
+  - Inline
+  - None (represents a link tube that ends with no mounting hardware on the output interface)
 
+**Deprecated attributes:**
+The `<link>` element changed significantly in v1.10.0 to simplify usage; in particular, the `type`, `input_reversed`, and `output_reversed` fields are now deprecated.  For backwards compatibility, if any of these are used, the `link` attribute will be validated and parsed as if it were in a v1.9.0 file, and for clarity the full description of this behavior is omitted in the v1.10.0 spec. Refer to the [v1.9.0 release](https://github.com/HebiRobotics/hebi-hrdf/releases/tag/v1.9.0) for behavior on how these attributes function.
+
+- `type` (string/enum) 
+- `input_reversed` (string/enum)
+- `output_reversed` (string/enum)
 
 **Content:**
 None
 
+**Notes:**
+
+If the previous element in the HRDF chain is an `<actuator>`, then the `input` attribute's default value (used if `input` is not explicitly specified) is based on the type of the actuator.  Similarly, if the next element is an `<actuator>`, the `output` attribute's default value is based on this type.  The mapping is as follows: 
+
+| X5/X8 | R8/T5/T8 | R25/T25 | H25 |
+| ----- | -------- | ------- | --- |
+| Right Angle | Right Angle | Right Angle | Inline |
+
+If the previous element is not an `<actuator>`, then the `input` has a default value of `None`; same with the next element and the `output` attribute.
+
+```
+<!-- INVALID! No H to R series links exist! -->
+<actuator type="H25-45">
+<link extension="0.325" twist="pi/2"/>
+<actuator type="T8-9"/>
+```
+
+```
+<!-- INVALID! No inline adaptor for an R8 from an R25 size link -->
+<actuator type="R25-40">
+<link extension="0.325" twist="pi/2" output="inline"/>
+<actuator type="R8-9"/>
+```
+
+Note that not all combinations of actuators are valid; for example, there are not HEBI components that can connect the following actuators, and so these would be invalid and would need a custom `rigid-body` element to be used between the actuators:
+Below, each row shows what types of outputs are allowed for specific actuator inputs, including no actuator:
+
+| **Input** | No actuator | X5/X8 Output | R8/T5/T8 Output | R25/T25 Output | H25 Output |
+| --------- | ----------- | ------------ | --------------- | -------------- | ---------- |
+| **No actuator** | See below | ✅ | ✅ | ✅ |
+| **X5/X8**       | ✅ | ✅ | ✅ | ❌ | ❌ |
+| **R8/T5/T8**    | ✅ | ✅ | Input must be right angle | ❌ |
+| **R25/T25**     | ✅ | ❌ | Output must be right angle | ✅ | ❌ |
+| **H25**         | ✅ | ❌ | ❌ | ❌ | Input and Output must be inline |
+
+If a link is used without an actuator on either end, then the v1.9.0 `type` attribute must be used to explicitly define the link type; see examples below.
+
 **Example:**
 
-Simple right-angle link that would be placed between R8-series actuators: 
+Links with determine the reversal of the inputs or outputs of attached links automatically:
+
+```xml
+<actuator type="T5-9" reversed="True"/>
+<link extension="0.325" twist="pi/2"/> <!-- The link input will mount to the housing of the T5 instead of its output -->
+<actuator type="T5-9"/>
+```
+
+```xml
+<actuator type="T5-4"/>
+<link extension="0.325" twist="pi/2"/> <!-- The link output will mount to the ouput of the T5-9 instead of its housing -->
+<actuator type="T5-9" reversed="True"/>
+```
+
+```xml
+<actuator type="T5-4"/>
+<link extension="0.325" twist="pi/2"/> <!-- The output will not include mounting hardware; note the tube will not extend all the way to the link "extension", but to the same length of the tube if mounting hardware were attached -->
+```
+
+If a link isn't explicitly attached to any actuators, you can still use the deprecated `type` to create it. For example, a right-angle link that would be placed between R8-series actuators would be:
 
 ```xml
 <link type="R8" extension="0.325" twist="pi/2"/>
-```
-
-Reversing a module will require reversing the inputs or outputs of attached links:
-
-```xml
-<actuator type="T5-9" reversed="True"/>
-<link type="R8" extension="0.325" twist="pi/2" input_reversed="True"/>
-<actuator type="T5-9"/>
-```
-
-```xml
-<actuator type="T5-9"/>
-<link type="R8" extension="0.325" twist="pi/2" output_reversed="True"/>
-<actuator type="T5-9" reversed="True"/>
-```
-
-If reversing the input or output interface, restrictions on the corresponding types will be apply:
-
-```xml
-<actuator type="R25-20" reversed="True"/>
-<!-- It would be an error to set input="Inline", since the reversed input's
-types are restricted to those of the standard output for this link, which
-does not support the "Inline" type -->
-<link type="R25-R8" extension="0.325" twist="pi/2" input_reversed="True" input="RightAngle"/>
 ```
 
 ### `<bracket>`
@@ -588,23 +616,26 @@ A full list of element interface types is given below. An asterisk (`*`) in the 
 | `bracket` | `R25Light` | `R25-AO-B` | `R25-AH-B` |
 | `bracket` | `R25Heavy` | `R25-AO-B` | `R25-AH-B` |
 | `bracket` | `R25-R8*` | `R25-AO-B` | `R8-AH-B` |
-| `link` | `X*` | `X-AO-B` | `X-AH-B` |
-| `link` | `R8` | `R8-AO-B` | `R8-AH-B` |
-| `link` | `R25` | `R25-AO-B` | `R25-AH-B` |
-| `link` | `R25-R8` | `R25-AO-B` | `R8-AH-B` |
-| `link` | `H25` | `H25-A` | `H25-B` |
 | `end-effector` | `Custom` | any | none |
 | `end-effector` | `X5Parallel` | `X-AO-B` | none |
 | `end-effector` | `R8Parallel` | `R8-AO-B` | none |
 | `rigid-body` | n/a | any | any |
 | `joint` | n/a | any | any |
 
+Link interfaces depend on the actuators attached to them; note that a link may have a different actuator type on its input vs output.
+| Actuator Type | Input Interface | Output Interface |
+| ------- | --------------- | ---------------- |
+| `X*` | `X-AO-B` | `X-AH-B` |
+| `R8*`, `T5*`, `T8*` | `R8-AO-B` | `R8-AH-B` |
+| `R25*`, `T25*` | `R25-AO-B` | `R25-AH-B` |
+| `H25*` | `H25-A` | `H25-B` |
+
 Note that the T-series actuators share the R-series bolt patterns and therefore have the same
 interface types. Also note that the H25-series has a single interface type with opposite polarities on the input and output, as opposed to other actuator series where the input and output interfaces are physically different.
 
 ### Reversed interface types
 
-Actuators, links, and brackets can be "reversed".  If the `reversed` attribute is set to `True` for an actuator or bracket, then the interface types in the above table should be switched.  For example, a reversed `R25-40` would have an input interface of `R25-AO-A` and an output interface of `R25-AH-A`.  For a link, this can be done per side of the link; if the input of an `R8` link is reversed, it would have a type of `R8-AH-B` instead of `R8-AO-B`.
+Actuators, links, and brackets can be "reversed".  If the `reversed` attribute is set to `True` for an actuator or bracket, then the interface types in the above table should be switched.  For example, a reversed `R25-40` would have an input interface of `R25-AO-A` and an output interface of `R25-AH-A`.  For a link, this is dependent on the actuator attached to each side; if a link has a reversed `R8-9` actuator attached to the input, it would have an input interface type of `R8-AH-B` instead of `R8-AO-B`.
 
 For reversed elements, the frames relative to the physical interfaces remain consistent.  This means for a forward actuator, the Z axis points into the input (the housing side for a typical T-series module) and out of the output (the rotating side on the T-series).  On the reversed actuator, the input is now the rotating side; in this case the Z-axis points out of the rotating element.  The output is the housing side, and the Z-axis points into the actuator here.
 
@@ -616,7 +647,7 @@ This is counterintuitive from the point of view that an "output" frame no longer
 
 Enum types are lists of possible values that a certain attribute can have.
 
-Implementation note: When parsing strings that are "enum" values (e.g., the "type" attribute of an actuator or link element), implementations should support reading these values in without regard to case (e.g., a value of "X5-1" or "x5-1" should both be interpreted correctly).  In the case of non-matching case, a warning should be provided by the API when importing the file.  If implementations support writing HRDF files, the case shown in this document should be written.
+Implementation note: When parsing strings that are "enum" values (e.g., the "type" attribute of an actuator element), implementations should support reading these values in without regard to case (e.g., a value of "X5-1" or "x5-1" should both be interpreted correctly).  In the case of non-matching case, a warning should be provided by the API when importing the file.  If implementations support writing HRDF files, the case shown in this document should be written.
 
 ### floating point
 
