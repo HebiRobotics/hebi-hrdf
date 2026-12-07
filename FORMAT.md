@@ -180,9 +180,9 @@ Below, each row shows what types of outputs are allowed for specific actuator in
 
 | **Input** | No actuator | X5/X8 Output | R8/T5/T8 Output | R25/T25 Output | H25 Output |
 | --------- | ----------- | ------------ | --------------- | -------------- | ---------- |
-| **No actuator** | See below | ✅ | ✅ | ✅ |
+| **No actuator** | See below | ✅ | ✅ | ✅ | ✅ |
 | **X5/X8**       | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **R8/T5/T8**    | ✅ | ✅ | Input must be right angle | ❌ |
+| **R8/T5/T8**    | ✅ | ✅ | ✅ | Input must be right angle | ❌ |
 | **R25/T25**     | ✅ | ❌ | Output must be right angle | ✅ | ❌ |
 | **H25**         | ✅ | ❌ | ❌ | ❌ | Input and Output must be inline |
 
