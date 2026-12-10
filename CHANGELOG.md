@@ -3,6 +3,7 @@
 ## v1.10.0 (pending)
 Changes:
 - Link type is deprecated, and attributes are determined from neighboring actuators
+- Bracket type is deprecated, and attributes are determined from neighboring actuators
 
 ## v1.9.0
 
