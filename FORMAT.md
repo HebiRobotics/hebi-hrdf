@@ -221,41 +221,99 @@ The bracket element refers to a rigid body that connects modules, such as a ligh
 
 **Required attributes:**
 - `type` (string/enum) supported values are:
-  - X5LightLeft
-  - X5LightRight
-  - X5HeavyLeftInside
-  - X5HeavyLeftOutside
-  - X5HeavyRightInside
-  - X5HeavyRightOutside
-  - R8LightLeft
-  - R8LightRight
-  - R8HeavyLeftInside
-  - R8HeavyLeftOutside
-  - R8HeavyRightInside
-  - R8HeavyRightOutside  
-  - R25LightLeft
-  - R25LightRight
-  - R25HeavyLeftInside
-  - R25HeavyLeftOutside
-  - R25HeavyRightInside
-  - R25HeavyRightOutside
-  - R25-R8LightLeft
-  - R25-R8LightRight
-  - R25-R8HeavyLeftInside
-  - R25-R8HeavyLeftOutside
-  - R25-R8HeavyRightInside
-  - R25-R8HeavyRightOutside
+  - LightLeft
+  - LightRight
+  - HeavyLeftInside
+  - HeavyLeftOutside
+  - HeavyRightInside
+  - HeavyRightOutside
 
 **Optional attributes:**
-- `reversed` (string/enum) Whether or not the bracket is reversed, so that the bracket's normal output rather than input is connected to the previous element and for frame conventions. Defaults to `False`. If `True`, then the interface types (see below) are reversed for purposes of validating connections between robot model elements.
-  - False
-  - True (Currently compatible for all bracket types, but will not be compatible with any future bracket with multiple outputs)
+
+**Deprecated attributes and values:**
+The `<bracket>` element changed significantly in v1.10.0 to simplify usage; in particular, the previous `type` enum options were deprecated and the `reversed` field is now deprecated. For backwards compatibility, if any of these are used, the `bracket` attribute will be validated and parsed as if it were in a v1.9.0 file, and for clarity the full description of this behavior is omitted in the v1.10.0 spec. Refer to the [v1.9.0 release](https://github.com/HebiRobotics/hebi-hrdf/releases/tag/v1.9.0) for behavior on how these attributes function.
+
+- `type` (string/enum): values specifying particular actuator families
+- `reversed` (string/enum)
 
 **Content:**
 Zero or more of the following:
 - `<output>`: Zero to _n_; used to describe tree-like kinematic structures. The value of _n_ depends on the bracket type.  See the `<output>` element section below.
 
 Currently, all of the given bracket elements have a single output interface.
+
+**Notes:**
+
+For actuator types in `{"LightLeft", "LightRight", "HeavyLeftInside", "HeavyLeftOutside", "HeavyRightInside", "HeavyRightOutside"}`, then the previous and next elements are used to define the physical details of the bracket. If the previous element in the HRDF chain is an `<actuator>`, then the type and reversed state of the actuator is used to define the physical details of the bracket (e.g., if it is sizes for R8, R25, etc).  If the previous element is not an `<actuator>`, but the next element is, then the it is used to define the physical details of the bracket. If neither element is an `<actuator>`, then these bracket types cannot be used.
+
+Note that not all combinations of actuators are valid; for example, there are not HEBI bracket components that can connect the following actuators, and so these would be invalid and would need a custom `rigid-body` element to be used between the actuators:
+Below, each row shows what types of outputs are allowed for specific actuator inputs, including no actuator:
+
+| **Input** | No actuator | X5/X8 Output | R8/T5/T8 Output | R25/T25 Output | H25 Output |
+| --------- | ----------- | ------------ | --------------- | -------------- | ---------- |
+| **No actuator** | See below | ✅ | ✅ | ✅ | ❌ |
+| **X5/X8**       | ✅ | ✅ | ❌ | ❌ | ❌ |
+| **R8/T5/T8**    | ✅ | ❌ | ✅ | ❌ | ❌ |
+| **R25/T25**     | ✅ | ❌ | ❌ | ✅ | ❌ |
+| **H25**         | ❌ | ❌ | ❌ | ❌ | ❌ |
+
+
+```xml
+<!-- VALID! R25 to R25 series brackets used -->
+<actuator type="R25-40">
+<bracket type="HeavyLeftInside"/>
+<actuator type="T25-40"/>
+```
+
+```xml
+<!-- INVALID! No R25 to R8 series brackets exist! -->
+<actuator type="R25-40">
+<bracket type="LightLeft"/>
+<actuator type="T8-9"/>
+```
+
+```xml
+<!-- INVALID! No H series brackets exist! -->
+<actuator type="H25-45">
+<bracket type="HeavyLeftOutside"/>
+<actuator type="H25-45">
+```
+
+```xml
+<!-- INVALID! No forward-to-reversed brackets exist! -->
+<actuator type="T8-16"/>
+<bracket type="LightRight"/>
+<actuator type="T8-9" reversed="True"/>
+```
+
+If a bracket is used without an actuator on either end, then the v1.9.0 `type` attribute must be used to explicitly define the bracket type; see examples below.
+
+**Example:**
+
+Links with determine the reversal of the inputs or outputs of attached links automatically:
+
+```xml
+<actuator type="T5-4"/>
+<bracket type="LightLeft"/> <!-- Normal R8 bracket -->
+<actuator type="T5-9"/>
+```
+
+```xml
+<actuator type="T5-9" reversed="True"/>
+<bracket type="HeavyRightOutside"/> <!-- The bracket will be "reversed" -->
+<actuator type="T5-9" reversed="True"/>
+```
+
+```xml
+<actuator type="T5-4"/>
+<bracket type="LightRight"/> <!-- The bracket will be an R8 series bracket -->
+```
+
+If a bracket isn't explicitly attached to any actuators, you can still use the deprecated `type` enums to create it. For example, an R8-series light right bracket that is reversed would be:
+
+```xml
+<bracket type="R8LightRight" reversed="True"/>
+```
 
 ### `<rigid-body>`
 
