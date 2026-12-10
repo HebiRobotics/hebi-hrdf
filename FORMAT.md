@@ -609,7 +609,7 @@ A full list of element interface types is given below. An asterisk (`*`) in the 
 | ------- | ---- | --------------- | ---------------- |
 | `actuator` | `X*` | `X-AH-A` | `X-AO-A` |
 | `actuator` | `R8*`, `T5*`, `T8*` | `R8-AH-A` | `R8-AO-A` |
-| `actuator` | `R25*`, 'T25*' | `R25-AH-A` | `R25-AO-A` |
+| `actuator` | `R25*`, `T25*` | `R25-AH-A` | `R25-AO-A` |
 | `actuator` | `H25*` | `H25-A` | `H25-B` |
 | `bracket` | `X*` | `X-AO-B` | `X-AH-B` |
 | `bracket` | `R8*` | `R8-AO-B` | `R8-AH-B` |
